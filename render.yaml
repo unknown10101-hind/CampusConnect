@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: campusconnect-api
+    env: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: OLLAMA_API_URL
+        value: https://ollama.com/api
+      - key: OLLAMA_API_KEY
+        sync: false
+      - key: OLLAMA_EMBED_MODEL
+        value: nomic-embed-text
+      - key: CLIP_PROVIDER
+        value: transformers
+      - key: CLIP_MODEL
+        value: Xenova/clip-vit-base-patch32
