@@ -26,8 +26,11 @@ function errorHandler(err, req, res, next) {
       err.code === 'LIMIT_FILE_SIZE'
         ? 'Uploaded image exceeds the 5 MB size limit.'
         : err.message;
-  } else if (statusCode === 500 && process.env.NODE_ENV === 'production') {
-    message = 'An unexpected server error occurred.';
+  } else if (statusCode === 500) {
+    console.error(`[API 500] ${req.method} ${req.originalUrl} -> ${err.name || 'Error'}: ${err.message}`);
+    if (process.env.NODE_ENV === 'production') {
+      message = 'An unexpected server error occurred.';
+    }
   }
 
   const payload = {

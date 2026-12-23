@@ -26,24 +26,28 @@ function generateCsrfToken() {
   return crypto.randomBytes(24).toString('hex');
 }
 
-function setAuthCookies(res, jwtToken) {
+function getCookieOptions(httpOnly) {
   const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly,
+    // Cross-domain Vercel <-> Render requires SameSite=None + Secure in production
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+    path: '/',
+  };
+}
+
+function setAuthCookies(res, jwtToken) {
   const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
   const csrfToken = generateCsrfToken();
 
   res.cookie(AUTH_COOKIE_NAME, jwtToken, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProd,
-    path: '/',
+    ...getCookieOptions(true),
     maxAge: maxAgeMs,
   });
 
   res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-    httpOnly: false,
-    sameSite: 'lax',
-    secure: isProd,
-    path: '/',
+    ...getCookieOptions(false),
     maxAge: maxAgeMs,
   });
 
@@ -51,19 +55,8 @@ function setAuthCookies(res, jwtToken) {
 }
 
 function clearAuthCookies(res) {
-  const isProd = process.env.NODE_ENV === 'production';
-  res.clearCookie(AUTH_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProd,
-    path: '/',
-  });
-  res.clearCookie(CSRF_COOKIE_NAME, {
-    httpOnly: false,
-    sameSite: 'lax',
-    secure: isProd,
-    path: '/',
-  });
+  res.clearCookie(AUTH_COOKIE_NAME, getCookieOptions(true));
+  res.clearCookie(CSRF_COOKIE_NAME, getCookieOptions(false));
 }
 
 module.exports = {
@@ -71,6 +64,7 @@ module.exports = {
   CSRF_COOKIE_NAME,
   parseCookies,
   generateCsrfToken,
+  getCookieOptions,
   setAuthCookies,
   clearAuthCookies,
 };

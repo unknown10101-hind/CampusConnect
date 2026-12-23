@@ -61,11 +61,17 @@ async function createReportByType(req, res, next, reportType) {
       imageUrl,
       imagePublicId,
       status: 'Open',
-      aiProcessingStatus: 'Pending',
+      aiProcessingStatus: 'Queued',
     });
 
-    await processReportMatching(report);
     await report.populate('reporterId', 'name email studentId department');
+
+    // Run AI embedding & matching asynchronously so report submission never times out during cold model load
+    setImmediate(() => {
+      processReportMatching(report._id).catch((err) => {
+        console.error(`[AI] Background matching failed for report ${report._id}:`, err.message);
+      });
+    });
 
     await recordActivity({
       userId: req.user._id,
@@ -273,7 +279,7 @@ async function updateReport(req, res, next) {
     if (textChanged) {
       report.textEmbedding = [];
       report.embeddingVersion = '';
-      report.aiProcessingStatus = 'Pending';
+      report.aiProcessingStatus = 'Queued';
     }
 
     if (req.file) {
@@ -284,12 +290,16 @@ async function updateReport(req, res, next) {
       report.imageUrl = uploaded.imageUrl;
       report.imagePublicId = uploaded.imagePublicId;
       report.imageEmbedding = [];
-      report.aiProcessingStatus = 'Pending';
+      report.aiProcessingStatus = 'Queued';
     }
 
     await report.save();
     if (textChanged || req.file) {
-      await processReportMatching(report);
+      setImmediate(() => {
+        processReportMatching(report._id).catch((err) => {
+          console.error(`[AI] Background re-matching failed for report ${report._id}:`, err.message);
+        });
+      });
     }
     await report.populate('reporterId', 'name email studentId department');
 

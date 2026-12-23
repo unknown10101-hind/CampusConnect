@@ -8,6 +8,7 @@ const {
   CSRF_COOKIE_NAME,
   clearAuthCookies,
   generateCsrfToken,
+  getCookieOptions,
   parseCookies,
   setAuthCookies,
 } = require('../utils/cookies');
@@ -133,10 +134,7 @@ async function getMe(req, res) {
   if (!csrfToken) {
     csrfToken = generateCsrfToken();
     res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-      httpOnly: false,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
+      ...getCookieOptions(false),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
@@ -150,10 +148,7 @@ async function getMe(req, res) {
 function getCsrfToken(req, res) {
   const csrfToken = generateCsrfToken();
   res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-    httpOnly: false,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
+    ...getCookieOptions(false),
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   res.json({ success: true, csrfToken });

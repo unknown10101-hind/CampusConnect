@@ -9,6 +9,7 @@ const { configureCloudinary } = require('./config/cloudinary');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { verifyCsrf } = require('./middleware/csrfMiddleware');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
+const ApiError = require('./utils/apiError');
 
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -27,16 +28,18 @@ function createApp() {
 
   const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
+        const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
+        if (!origin || allowedOrigins.includes(normalizedOrigin)) {
           return callback(null, true);
         }
-        return callback(new Error('CORS policy: Origin not allowed.'));
+        console.warn(`[CORS] Rejected origin "${origin}". Allowed: ${allowedOrigins.join(', ')}`);
+        return callback(new ApiError(403, `CORS policy: Origin ${origin} is not allowed.`));
       },
       credentials: true,
       allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],

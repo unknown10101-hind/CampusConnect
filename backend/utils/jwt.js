@@ -1,9 +1,10 @@
 const jwt = require('jsonwebtoken');
+const ApiError = require('./apiError');
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new Error('JWT_SECRET is not configured.');
+    throw new ApiError(500, 'Authentication configuration error: JWT_SECRET is not configured.');
   }
   return secret;
 }

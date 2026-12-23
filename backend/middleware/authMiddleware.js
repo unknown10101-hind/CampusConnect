@@ -16,6 +16,9 @@ async function requireAuth(req, res, next) {
     }
 
     const decoded = verifyToken(token);
+    if (!decoded || !decoded.sub) {
+      return next(new ApiError(401, 'Invalid authentication token payload.'));
+    }
     const user = await User.findById(decoded.sub);
 
     if (!user) {
@@ -34,7 +37,7 @@ async function requireAuth(req, res, next) {
     if (err.name === 'TokenExpiredError') {
       return next(new ApiError(401, 'Session expired. Please sign in again.'));
     }
-    if (err.name === 'JsonWebTokenError') {
+    if (err.name === 'JsonWebTokenError' || err.name === 'NotBeforeError') {
       return next(new ApiError(401, 'Invalid authentication token.'));
     }
     return next(err);
