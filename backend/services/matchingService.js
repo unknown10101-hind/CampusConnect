@@ -46,18 +46,20 @@ async function findOppositeCandidates(sourceReport) {
 
 /**
  * Generates/reuses text embeddings in batch for source report + candidates.
+ * Lazily regenerates any outdated embeddings (e.g. legacy Ollama vectors) so
+ * existing reports are preserved and never compared across model versions.
  */
 async function ensureBatchTextEmbeddings(sourceReport, candidates) {
   const missingReports = [];
   const missingTexts = [];
 
-  if (!Array.isArray(sourceReport.textEmbedding) || sourceReport.textEmbedding.length === 0) {
+  if (!embeddingService.isReportEmbeddingCurrent(sourceReport)) {
     missingReports.push(sourceReport);
     missingTexts.push(embeddingService.buildReportTextForEmbedding(sourceReport));
   }
 
   for (const cand of candidates) {
-    if (!Array.isArray(cand.textEmbedding) || cand.textEmbedding.length === 0) {
+    if (!embeddingService.isReportEmbeddingCurrent(cand)) {
       missingReports.push(cand);
       missingTexts.push(embeddingService.buildReportTextForEmbedding(cand));
     }
@@ -67,6 +69,7 @@ async function ensureBatchTextEmbeddings(sourceReport, candidates) {
     const vectors = await embeddingService.generateEmbeddings(missingTexts);
     for (let i = 0; i < missingReports.length; i += 1) {
       missingReports[i].textEmbedding = vectors[i];
+      missingReports[i].embeddingVersion = embeddingService.CURRENT_EMBEDDING_VERSION;
       await missingReports[i].save();
     }
   }
@@ -127,6 +130,14 @@ async function processReportMatching(reportOrId) {
   for (const candidate of candidates) {
     const lostReport = report.reportType === 'lost' ? report : candidate;
     const foundReport = report.reportType === 'found' ? report : candidate;
+
+    // Never compare embeddings from different model versions
+    if (
+      !embeddingService.isReportEmbeddingCurrent(lostReport) ||
+      !embeddingService.isReportEmbeddingCurrent(foundReport)
+    ) {
+      continue;
+    }
 
     const descriptionSimilarity = embeddingService.cosineSimilarity(
       lostReport.textEmbedding,
@@ -286,8 +297,10 @@ async function retryPendingAndScanReports() {
 function getPipelineMetadata() {
   return {
     enabled: true,
-    stage: 'active-task-4',
-    embeddingModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+    stage: 'active-transformers-js',
+    embeddingProvider: process.env.TEXT_EMBEDDING_PROVIDER || 'transformers',
+    embeddingModel: process.env.TEXT_EMBEDDING_MODEL || 'nomic-ai/nomic-embed-text-v1.5',
+    embeddingVersion: embeddingService.CURRENT_EMBEDDING_VERSION,
     embeddingAdapter: embeddingService.getEmbeddingAdapter().name,
     clipModel: process.env.CLIP_MODEL || 'Xenova/clip-vit-base-patch32',
     clipAdapter: clipService.getClipAdapter().name,

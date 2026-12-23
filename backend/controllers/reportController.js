@@ -272,6 +272,7 @@ async function updateReport(req, res, next) {
 
     if (textChanged) {
       report.textEmbedding = [];
+      report.embeddingVersion = '';
       report.aiProcessingStatus = 'Pending';
     }
 

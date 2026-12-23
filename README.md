@@ -15,8 +15,8 @@ CampusConnect AI is a full-stack Smart Campus Lost & Found platform built with R
 - **Notifications & Profile**: Real-time alerts for AI matches, comments, `@mentions`, claim updates, and report status changes; profile editing, academic info, password change, and Cloudinary avatar upload.
 
 ### AI Matching Engine (Node.js)
-- **Text Matching**: `nomic-embed-text` via Ollama Cloud (`embeddingService.js`) with batching, stored embedding reuse, TTL caching, retries, and cosine similarity.
-- **Image & Cross-Modal Matching**: CLIP (`clipService.js`) using `@huggingface/transformers` ONNX Runtime (`Xenova/clip-vit-base-patch32`) or a hosted CLIP HTTP inference endpoint.
+- **Text Matching**: `nomic-ai/nomic-embed-text-v1.5` running directly in Node.js via `@huggingface/transformers` (`embeddingService.js`) with CPU ONNX inference, `search_document:` / `search_query:` prefixes, batching, stored embedding reuse, versioned migration (`nomic-embed-text-v1.5-transformers-v1`), TTL caching, retries, and cosine similarity. No Ollama or external paid AI API required.
+- **Image & Cross-Modal Matching**: CLIP (`clipService.js`) using `@huggingface/transformers` ONNX Runtime (`Xenova/clip-vit-base-patch32`) for image-to-image and image-to-text similarity.
 - **Configurable Scoring**: `matchingConfig.js` & `scoringService.js` enforce 50% location priority, 50% date/time priority, 80% semantic description threshold, 90% / 40% / 30% ranking rules, missing-image skip logic (never treated as mismatch), and category contradiction penalties (e.g., wallet vs book).
 - **Resilience**: Provider outages mark `aiProcessingStatus: 'Failed'` without crashing Express or inventing fake scores.
 
@@ -34,7 +34,7 @@ CampusConnect AI is a full-stack Smart Campus Lost & Found platform built with R
 
 - **Frontend**: React 18, Vite, Tailwind CSS, React Router DOM, Axios, Lucide React, Recharts, React Hook Form
 - **Backend**: Node.js, Express.js, Mongoose (MongoDB Atlas), Helmet, CORS, `express-rate-limit`, `bcryptjs`, `jsonwebtoken`, Multer, Cloudinary
-- **AI**: Ollama Cloud (`nomic-embed-text`), CLIP (`@huggingface/transformers` ONNX / hosted CLIP API)
+- **AI**: `@huggingface/transformers` (Node.js ONNX Runtime — `nomic-ai/nomic-embed-text-v1.5` & `Xenova/clip-vit-base-patch32`)
 
 ---
 
@@ -125,14 +125,13 @@ Open `http://localhost:5173`.
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
 | `CLOUDINARY_API_KEY` | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret |
-| `OLLAMA_API_URL` | Ollama Cloud API URL (e.g. `https://ollama.com/api`) |
-| `OLLAMA_API_KEY` | Ollama Cloud Bearer API key |
-| `OLLAMA_EMBED_MODEL` | Embedding model (`nomic-embed-text`) |
-| `OLLAMA_TIMEOUT_MS` | Embedding request timeout in ms (default `15000`) |
+| `TEXT_EMBEDDING_PROVIDER` | Text embedding provider (`transformers`) |
+| `TEXT_EMBEDDING_MODEL` | Transformers.js text model (`nomic-ai/nomic-embed-text-v1.5`) |
+| `TEXT_EMBEDDING_DEVICE` | Inference device (`cpu`) |
+| `TEXT_EMBEDDING_BATCH_SIZE` | Batch size for embedding generation (default `10`) |
+| `TEXT_EMBEDDING_TIMEOUT_MS` | Embedding initialization/inference timeout in ms (default `60000`) |
 | `CLIP_PROVIDER` | `transformers` (local ONNX) or `huggingface` / `custom` |
 | `CLIP_MODEL` | CLIP ONNX model (`Xenova/clip-vit-base-patch32`) |
-| `CLIP_API_URL` | Hosted CLIP endpoint (if `CLIP_PROVIDER` != `transformers`) |
-| `CLIP_API_KEY` | Hosted CLIP Bearer key |
 | `CLIP_TIMEOUT_MS` | CLIP request timeout in ms (default `20000`) |
 
 ### Frontend (`frontend/.env`)

@@ -60,6 +60,10 @@ const reportSchema = new mongoose.Schema(
       type: [Number],
       default: [],
     },
+    embeddingVersion: {
+      type: String,
+      default: '',
+    },
     imageEmbedding: {
       type: [Number],
       default: [],

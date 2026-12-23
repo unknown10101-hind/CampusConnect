@@ -25,13 +25,19 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: OLLAMA_API_URL
-        value: https://ollama.com/api
-      - key: OLLAMA_API_KEY
-        sync: false
-      - key: OLLAMA_EMBED_MODEL
-        value: nomic-embed-text
+      - key: TEXT_EMBEDDING_PROVIDER
+        value: transformers
+      - key: TEXT_EMBEDDING_MODEL
+        value: nomic-ai/nomic-embed-text-v1.5
+      - key: TEXT_EMBEDDING_DEVICE
+        value: cpu
+      - key: TEXT_EMBEDDING_BATCH_SIZE
+        value: "10"
+      - key: TEXT_EMBEDDING_TIMEOUT_MS
+        value: "60000"
       - key: CLIP_PROVIDER
         value: transformers
       - key: CLIP_MODEL
         value: Xenova/clip-vit-base-patch32
+      - key: CLIP_TIMEOUT_MS
+        value: "20000"

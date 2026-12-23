@@ -49,9 +49,13 @@ const matchingConfig = {
     maxHours: 24 * 14,
   },
 
+  // Text embedding versioning & validation
+  textEmbeddingVersion: 'nomic-embed-text-v1.5-transformers-v1',
+  expectedTextEmbeddingDimensions: 768,
+
   // Candidate & AI request safeguards
   maxCandidatesPerReport: 25,
-  embeddingBatchSize: 10,
+  embeddingBatchSize: Number(process.env.TEXT_EMBEDDING_BATCH_SIZE) || 10,
   retryAttempts: 2,
   retryDelayMs: 600,
   cacheTtlMs: 15 * 60 * 1000,

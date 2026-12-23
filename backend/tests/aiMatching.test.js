@@ -382,10 +382,10 @@ describe('CampusConnect AI Matching Engine (Task 4)', () => {
 
   it('handles AI provider outage gracefully without crashing or inventing fake scores', async () => {
     embeddingService.setEmbeddingAdapter({
-      name: 'failing-ollama-adapter',
+      name: 'failing-transformers-adapter',
       isConfigured: () => true,
       async embedBatch() {
-        throw new Error('ECONNREFUSED Ollama Cloud');
+        throw new Error('ONNX inference failed');
       },
     });
 
@@ -405,7 +405,87 @@ describe('CampusConnect AI Matching Engine (Task 4)', () => {
     assert.equal(res.status, 'failed');
     assert.equal(res.matchesCreated, 0);
     assert.equal(report.aiProcessingStatus, 'Failed');
-    assert.ok(report.aiError.includes('ECONNREFUSED'));
+    assert.ok(report.aiError.includes('ONNX inference failed'));
     assert.equal(store.matches.length, 0);
+  });
+
+  it('regenerates outdated legacy Ollama embeddings and caches current Transformers.js vectors', async () => {
+    let embedCalls = 0;
+    embeddingService.setEmbeddingAdapter({
+      name: 'test-nomic-versioned-adapter',
+      isConfigured: () => true,
+      async embedBatch(texts) {
+        embedCalls += 1;
+        return texts.map((t) => {
+          assert.ok(t.startsWith('search_document:') || t.startsWith('search_query:'));
+          return VEC_LAPTOP_A;
+        });
+      },
+    });
+
+    // Legacy report with old Ollama 3-dim vector and empty embeddingVersion
+    const legacyReport = await Report.create({
+      reporterId: new mongoose.Types.ObjectId(),
+      itemName: 'MacBook Pro 14"',
+      category: 'Electronics',
+      description: 'Lost MacBook Pro with legacy Ollama embedding.',
+      reportType: 'lost',
+      location: 'Main Library — 2nd Floor',
+      date: '2026-12-18',
+      approximateTime: '14:00',
+      textEmbedding: [0.1, 0.2, 0.3],
+      embeddingVersion: '',
+      status: 'Open',
+    });
+
+    assert.equal(embeddingService.isReportEmbeddingCurrent(legacyReport), false);
+
+    const vec = await embeddingService.ensureReportEmbedding(legacyReport);
+    assert.equal(embedCalls, 1);
+    assert.deepEqual(vec, VEC_LAPTOP_A);
+    assert.equal(legacyReport.embeddingVersion, embeddingService.CURRENT_EMBEDDING_VERSION);
+    assert.equal(embeddingService.isReportEmbeddingCurrent(legacyReport), true);
+
+    // Calling ensureReportEmbedding again reuses stored vector without calling adapter
+    const reused = await embeddingService.ensureReportEmbedding(legacyReport);
+    assert.equal(embedCalls, 1);
+    assert.deepEqual(reused, VEC_LAPTOP_A);
+
+    // Calling generateEmbedding with same text hits in-memory cache
+    await embeddingService.generateEmbedding(
+      embeddingService.buildReportTextForEmbedding(legacyReport)
+    );
+    assert.equal(embedCalls, 1);
+  });
+
+  it('supports CLIP 512-dim embeddings, image-to-image, and image-to-text similarity', async () => {
+    const vec512A = Array.from({ length: 512 }, (_, i) => (i === 0 ? 0.9 : 0.01));
+    const vec512B = Array.from({ length: 512 }, (_, i) => (i === 0 ? 0.88 : 0.02));
+    clipService.setClipAdapter({
+      name: 'test-clip-512-adapter',
+      isConfigured: () => true,
+      async embedImage() {
+        return vec512A;
+      },
+      async embedText() {
+        return vec512B;
+      },
+    });
+
+    const imgVec = await clipService.getImageEmbedding('https://cdn.example.com/item1.jpg');
+    assert.equal(imgVec.length, 512);
+    assert.ok(imgVec.every(Number.isFinite));
+
+    const imgSim = await clipService.compareImages(
+      'https://cdn.example.com/item1.jpg',
+      'https://cdn.example.com/item2.jpg'
+    );
+    assert.equal(imgSim, 1);
+
+    const crossSim = await clipService.compareImageToText(
+      'https://cdn.example.com/item1.jpg',
+      'Silver laptop'
+    );
+    assert.ok(crossSim > 0.9);
   });
 });
